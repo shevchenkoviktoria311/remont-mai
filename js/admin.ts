@@ -21,10 +21,6 @@ interface ApiResponse {
   [key: string]: unknown;
 }
 
-interface StatusUpdatePayload {
-  status: string;
-}
-
 // Константы с типизацией
 const statusEl = document.getElementById('status') as HTMLElement | null;
 const bodyEl = document.getElementById('requests-body') as HTMLTableSectionElement | null;
@@ -40,17 +36,18 @@ const STATUS_OPTIONS: readonly StatusOption[] = [
   { value: 'viewed', label: 'просмотрено', className: 'status-viewed' },
   { value: 'in_work', label: 'в работе', className: 'status-in-work' },
   { value: 'ready', label: 'готово', className: 'status-ready' },
-] as const;
+];
 
-const STATUS_CLASS_MAP: ReadonlyMap<string, string> = new Map(
-  STATUS_OPTIONS.map((item) => [item.value, item.className] as const)
+// Создаём Map с явной типизацией
+const STATUS_CLASS_MAP = new Map<string, string>(
+  STATUS_OPTIONS.map((item): [string, string] => [item.value, item.className])
 );
 
-const LEGACY_STATUS_MAP: ReadonlyMap<string, string> = new Map([
+const LEGACY_STATUS_MAP = new Map<string, string>([
   ['in_progress', 'in_work'],
   ['done', 'ready'],
   ['cancelled', 'new'],
-] as const);
+]);
 
 // Вспомогательные функции
 function formatDate(value: string | number | Date | null | undefined): string {
@@ -65,7 +62,8 @@ function formatDate(value: string | number | Date | null | undefined): string {
 function normalizeStatus(value: string | null | undefined): string {
   if (!value) return 'new';
   if (STATUS_CLASS_MAP.has(value)) return value;
-  return LEGACY_STATUS_MAP.get(value) || 'new';
+  const legacy = LEGACY_STATUS_MAP.get(value);
+  return legacy ?? 'new';
 }
 
 function applySelectClass(select: HTMLSelectElement, statusValue: string): void {
@@ -80,10 +78,10 @@ function applySelectClass(select: HTMLSelectElement, statusValue: string): void 
 
 // API-функции
 async function updateStatus(id: string | number, status: string): Promise<void> {
-  const response = await fetch(`/api/requests/${id}/status`, {
+  const response = await fetch(`/api/requests/${String(id)}/status`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status } satisfies StatusUpdatePayload),
+    body: JSON.stringify({ status }),
   });
 
   if (!response.ok) {
@@ -110,7 +108,9 @@ function createStatusSelect(row: RequestRow): HTMLSelectElement {
   applySelectClass(select, normalized);
 
   select.addEventListener('change', async (event: Event): Promise<void> => {
-    const target = event.target as HTMLSelectElement;
+    const target = event.target as HTMLSelectElement | null;
+    if (!target) return;
+    
     const previous = normalizeStatus(row.status);
     const next = target.value;
 
@@ -145,7 +145,7 @@ function renderRows(rows: readonly RequestRow[]): void {
     const tr = document.createElement('tr');
 
     const tdId = document.createElement('td');
-    tdId.textContent = row.id?.toString() ?? '';
+    tdId.textContent = String(row.id ?? '');
 
     const tdDate = document.createElement('td');
     tdDate.textContent = formatDate(row.created_at);
@@ -220,6 +220,4 @@ async function loadRequests(): Promise<void> {
 }
 
 // Инициализация
-loadRequests().catch((error: unknown) => {
-  console.error('Failed to initialize:', error);
-});
+void loadRequests();
